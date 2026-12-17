@@ -1,25 +1,54 @@
 
-
 package lib;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 
 public class ApplicationDAO {
 
     public boolean applyForOpportunity(int opportunityId, int studentId) {
 
-        String sql = "INSERT INTO applications "
-                + "(opportunity_id, applicant_id) VALUES (?, ?)";
+        String checkSql =
+                "SELECT owner_id FROM opportunities WHERE id = ?";
 
-        try (Connection con = DBConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
+        String insertSql =
+                "INSERT INTO applications (opportunity_id, applicant_id) VALUES (?, ?)";
 
-            ps.setInt(1, opportunityId);
-            ps.setInt(2, studentId);
+        try (Connection con = DBConnection.getConnection()) {
 
-            return ps.executeUpdate() > 0;
+            // Check opportunity owner
+            try (PreparedStatement checkPs = con.prepareStatement(checkSql)) {
+
+                checkPs.setInt(1, opportunityId);
+
+                try (ResultSet rs = checkPs.executeQuery()) {
+
+                    if (!rs.next()) {
+                        System.out.println("Opportunity does not exist.");
+                        return false;
+                    }
+
+                    int ownerId = rs.getInt("owner_id");
+
+                    if (ownerId == studentId) {
+                        System.out.println(
+                                "You cannot apply for your own opportunity!");
+                        return false;
+                    }
+                }
+            }
+
+            // Insert application
+            try (PreparedStatement insertPs =
+                         con.prepareStatement(insertSql)) {
+
+                insertPs.setInt(1, opportunityId);
+                insertPs.setInt(2, studentId);
+
+                return insertPs.executeUpdate() > 0;
+            }
 
         } catch (SQLException e) {
             System.out.println("Application failed: " + e.getMessage());
